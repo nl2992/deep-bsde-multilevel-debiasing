@@ -265,3 +265,27 @@ Setting: MHDBR-style J=1 Z-target S_z(x) = (1/K) sum_k Y(t_{i+1}, X'_k) dW_k / h
 - **Centering is a strong lever**: using Y(t_{i+1}, X') - Y(t_{i+1}, x) instead of Y(t_{i+1}, X') (still unbiased since E[dW] = 0; uses only the already-known future function at the outer state) cuts mean target variance from 125 to 2.6 (d=5, ~48x) and 1.5e4 to 35 (d=20, ~420x). Reduces the C/(hK) conditional-MC term of MHDBR's error bound accordingly. This is a textbook control variate, not a new idea, and arXiv 2608.27369 (Deep-Control BSDE; "frozen linear-response baseline", antithetic pairing) appears to use something similar (abstract level only). Whether MHDBR itself centres is unknown (code not opened).
 - Caveats: exact future Y (no network error), BSB only (multiplicative noise; HJB not tested), one seed, J=1 only, no training run. Variance of the target is not the same as final accuracy: MHDBR's own paper notes conditional variance reduction need not improve SGD variance or generalisation.
 - Novelty audit (abstract-level, arXiv search only, NOTES 18 style): no hit proposing pilot-variance non-uniform allocation of branches; nearest: 2603.14721 (local multi-path MC averages in DBDP), 2608.27369 (finite branches with variance reduction), Becherer-Turkedjiev 1412.3140 (multilevel BSDE sample allocation), nested-simulation allocation papers outside BSDE.
+
+## 20. Workstream B close-out: centring is already used; branch-mean centring biases the target (round 27)
+
+**Fetch-agent reading (read-only; parts unread, see below):**
+- arXiv 2608.27369 (Deep-Control BSDE): Z-label subtracts a baseline and uses antithetic pairing (T^cv = B_n + [Psi - b_n - B_n^T w] w / h; baselines from a frozen linear response or the future Z at the noise-free point). Y-target not centred. Branches uniform per state; variance estimate used only for monitoring/gating; adaptive allocation listed as future work.
+- arXiv 2603.14721 (Han, Ji, Li): plain conditional averages, no baseline, no allocation rule.
+- MHDBR repo (`mhdbr/euler_startup.py`, agent read the full file): the Z-target subtracts the **sample mean across branches** from Y_{i+1} before multiplying by dW/h (the paper's Algorithm 1 as read has no such term); Y-target uncentred; K_batch and M_branch are constants for every level. Examples folder, `__init__.py` and the actual K/N values were not read. Tail of both papers (experiments) summary-only.
+- I did not run or clone any third-party code.
+
+**Numerical check on my own implementation (scripts/b_centering_bias.py; BSB d=5, N=10, step 5, 100 states x 300 reps; reference = centred estimator with K=100000):**
+
+| K | raw: rel MSE | function-of-x centring: rel MSE | branch-mean centring: rel bias (1/K prediction) | branch-mean: rel MSE |
+|---|---|---|---|---|
+| 2 | 164.8 | 3.38 | 0.498 (0.500) | 1.86 |
+| 4 | 82.0 | 1.68 | 0.252 (0.250) | 1.26 |
+| 8 | 41.3 | 0.83 | 0.131 (0.125) | 0.71 |
+| 16 | 20.5 | 0.41 | 0.068 (0.0625) | 0.38 |
+| 64 | 5.1 | 0.10 | 0.025 (0.016) | 0.10 |
+
+Branch-mean centring shrinks the J=1 target by exactly (K-1)/K (an algebraic fact for i.i.d. branches), matching the measured relative bias to within sampling noise (noise floor of the bias column ~ sqrt(MSE/300); for raw and function-of-x centring the "bias" column is at that floor, so those are unbiased). At small K it trades bias for lower variance, and the two centred versions have equal MSE by K=16. If the repo's Z-target really is mean-centred as the agent read it, the learned Z is biased low by about 1/K (12.5% at K=8, 1.6% at K=64) relative to the paper's formula; whether this matters for the paper's reported errors is untested and would be for the authors to check.
+
+**Workstream B conclusion (B5):** both candidate levers are already covered by existing work or weak: adaptive allocation gains <=10% (NOTES 19) and has no prior art found, but is too small; centring (large gain, 50-400x target variance) is a known control variate used by Deep-Control BSDE and, in a biased form, by the MHDBR repo. No publishable novelty established; B4 (centred-vs-raw regression test) was not run since centring is not new. Workstream B closed.
+
+Policy reminder (NOTES 18): IJCAI forbids AI-generated ideas/analyses in submissions; everything in these notes is AI-generated and must not be the basis of an authors' contribution without their own work.
