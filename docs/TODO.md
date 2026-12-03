@@ -46,3 +46,11 @@ Rule (borrowed in spirit from ARIS acceptance-gate idea): a loop may drive work 
 - round 23 (no-op): nothing changed; still waiting on GPU or a direction decision.
 - round 24: long equal-compute run (NOTES 16): Un-EM 0.0023 vs EM 0.0083 RL2 (2 seeds) -> reproduces paper ordering at d=20; section 15's EM-wins was a short-training regime effect. Full reproduction (scripts/reproduce_all.sh) running in background -> results/repro/. Repos pushed (private + public).
 - round 25: gradient-vs-loss beta measured (NOTES 18); literature verified (docs/LITERATURE.md; Han&Ji 2023 unverified); IJCAI AI policy read; deps pinned (requirements-lock.txt); run metadata added to train_onestep; hypothesis marked closed. No new loop started.
+
+## Workstream B (user-approved, round 26)
+- [x] B1. MHDBR method extracted (K_i branches per outer state, error term C/(h K_i)); novelty search abstract-level (NOTES 19)
+- [x] B2. Allocation potential measured: <=10% noise gain (NOTES 19) -> adaptive allocation as stated is weak
+- [ ] B3. Read full text of arXiv 2608.27369 and 2603.14721: do they centre the target / allocate branches? (decides novelty of centering)
+- [ ] B4. If centering is not already in MHDBR/2603.14721: test centred vs raw target inside an actual regression (network error included) on BSB d=5-20, J=1; measure error vs branches K
+- [ ] B5. Otherwise close B as 'known technique' and report
+- round 26: B1, B2 done.
