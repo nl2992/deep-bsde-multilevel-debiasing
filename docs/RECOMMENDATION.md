@@ -1,6 +1,6 @@
 # Go / no-go: randomized multilevel debiasing for deep BSDE training
 
-> **Status: original hypothesis CLOSED (no-go).** Open question for the authors: whether to start Workstream B (adaptive conditional-MC allocation for multistep regression, cf. MHDBR in docs/LITERATURE.md). That is a hypothesis, not an evaluated idea; it needs its own novelty audit. **Policy flag (NOTES 18):** IJCAI forbids AI-generated ideas, analyses and text in submissions; the ideas and analysis in these docs were AI-generated and cannot be the basis of the authors' contribution without the authors' own work.
+> **Status: original hypothesis CLOSED (no-go); Workstream B CLOSED; line paused (NOTES 21).** Historical note, resolved: whether to start Workstream B (adaptive conditional-MC allocation for multistep regression, cf. MHDBR in docs/LITERATURE.md). That is a hypothesis, not an evaluated idea; it needs its own novelty audit. **Policy flag (NOTES 18):** IJCAI forbids AI-generated ideas, analyses and text in submissions; the ideas and analysis in these docs were AI-generated and cannot be the basis of the authors' contribution without the authors' own work.
 
 Status as of 2026-12-03 evening. Every claim links to a section of `docs/NOTES.md` (numbers there; none here are new). This is an assessment from CPU-scale experiments (d <= 100 timing only, d=20 training) and literature reading by fetch agents; it is not a final verdict on a GPU-scale study.
 
