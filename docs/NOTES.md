@@ -304,3 +304,20 @@ The report concludes: pause the BSDE debiasing line, write at most a negative-re
 - "Allocation gain 6-10%": ours is <=10% in the best case, negligible at higher d; fine.
 
 **Policy (NOTES 18):** the pivot suggestion is itself an AI-generated idea; under the IJCAI 2027 AI policy it cannot serve as the authors' contribution. Choosing a direction is the authors' decision. The repo stays as a reproducible negative-results record.
+
+## 22. Target venue switched to ICML 2027; C1 centring-correction test (2026-12-03)
+
+**Venue facts** (read by a fetch agent from icml.cc CFP/author pages; the homepage blog post and the quotas page were not read): 44th ICML, Rio de Janeiro, Jul 31-Aug 6 2027. Submission site opens Jan 8 2027; abstract Jan 14; full paper Jan 22 (AOE, no extensions). 8 pages body, references/impact statement/appendix unlimited. Double-blind (anonymous code zip or frozen anonymous link). Reciprocal-reviewer rule, max 20 submissions per author, desk rejection for non-compliance. A submission-process update was promised by Dec 15 2026: recheck then.
+
+**AI policy (replaces the IJCAI caveat of NOTES 18 for this target):** AI use is permitted if disclosed and authors stay fully responsible; an AI Disclosure Statement is required for substantive use (ideas, hypotheses, proofs, experimental design, substantial code, analysis, literature review, drafting). So the AI-generated work in this repo is usable only with such a statement and with the authors verifying it. Undisclosed substantive use risks desk rejection. This does not change the novelty problem: every candidate so far is closed or known (NOTES 20, 21).
+
+**C1 (scripts/b_centering_bias.py, own implementation, BSB J=1 Z-target, exact future Y, 300 reps, 100 states; "bias" column of raw/exact-centred is at the sampling-noise floor):** adding the K/(K-1)-corrected branch-mean estimator.
+
+| d | K | exact-centred mse | mean-centred bias / mse | corrected bias / mse |
+|---|---|---|---|---|
+| 5 | 4 | 1.66 | 0.249 / 1.27 | 0.077 / 2.11 |
+| 5 | 16 | 0.42 | 0.069 / 0.38 | 0.035 / 0.43 |
+| 20 | 8 | 2.95 | 0.154 / 2.40 | 0.104 / 3.12 |
+| 20 | 64 | 0.37 | 0.039 / 0.34 | 0.038 / 0.35 |
+
+The correction removes the (K-1)/K shrinkage (bias falls to the noise floor) and its MSE matches function-of-x centring. At small K the uncorrected estimator has lower MSE (bias-variance trade); by K>=16 they are equal. This is a target-level test only: the end-to-end effect on a trained Z-network (the report's claim of "minute improvement") is still not measured. C2 (novelty audit of the POMDP-OPE pivot, citation verification) remains open in the loop.

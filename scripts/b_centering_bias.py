@@ -30,16 +30,19 @@ def est(K, mode, reps):
         y = y - u(t + h, x)[None, :, None]
     elif mode == "mean_centred":
         y = y - y.mean(2, keepdim=True)
-    return (y[..., None] * dw).mean(2) / h  # (reps,S,d)
+    elif mode == "mean_corrected":  # same centring, rescaled by K/(K-1) (unbiased covariance)
+        y = y - y.mean(2, keepdim=True)
+    out = (y[..., None] * dw).mean(2) / h  # (reps,S,d)
+    return out * K / (K - 1) if mode == "mean_corrected" else out
 
 
 ref = torch.cat([est(2000, "exact_centred", 1)[0:1] for _ in range(50)]).mean(0)  # (S,d), K_ref=100000
 rn = (ref**2).sum(-1)
 print(f"BSB d={d} N={N} step i={i}; rel bias = |E est - ref|/|ref|, rel MSE = E|est-ref|^2/|ref|^2 (mean over {S} states, {R} reps)")
-print(f"{'K':>4} | " + " | ".join(f"{m:^22s}" for m in ("raw", "exact_centred", "mean_centred")))
+print(f"{'K':>4} | " + " | ".join(f"{m:^22s}" for m in ("raw", "exact_centred", "mean_centred", "mean_corrected")))
 for K in (2, 4, 8, 16, 64):
     out = []
-    for mode in ("raw", "exact_centred", "mean_centred"):
+    for mode in ("raw", "exact_centred", "mean_centred", "mean_corrected"):
         e = est(K, mode, R)
         rb = ((e.mean(0) - ref) ** 2).sum(-1).sqrt() / rn.sqrt()
         mse = ((e - ref[None]) ** 2).sum(-1).mean(0) / rn
