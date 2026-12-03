@@ -249,3 +249,19 @@ Euler: gradient and loss rates agree (~1, no go). Milstein: the gradient rate is
 **Literature check (see docs/LITERATURE.md).** MHDBR (arXiv 2611.10570) exists and matches the external summary (Han, Ji, Xv, 7 Nov 2026; theory assumes exact minimisation; quantitative result needs z-independent generator; RTX 4090, 10 runs). Heun repo and its run command verified. "Han & Ji 2023 multi-step + MLMC" could NOT be found on arXiv: unverified, do not cite.
 
 **IJCAI generative-AI policy (read directly from ijcai.org/generative_ai_policy, last updated 11 Nov 2026):** "AI tools must not be used to generate new content, such as text, ideas, arguments, analyses or references"; authors may use AI only to polish text they wrote; AI research outputs must be labelled; the page does not address AI for coding/experiments; sanctions are under the Authors' Code of Conduct (not read). The main-track CFP separately says AI "can be used in the research". Consequence for this project: the research ideas, analyses and write-ups in docs/ were AI-generated, so none of that text/analysis may be reused as the authors' own content in a submission. Authors would need to originate their own ideas and analysis (the code and measurements are reproducible artefacts; whether AI-assisted experiments need labelling is a question for the programme chairs).
+
+## 19. Workstream B feasibility: adaptive conditional-MC branch allocation (round 26; scripts/b_allocation_potential.py)
+
+Setting: MHDBR-style J=1 Z-target S_z(x) = (1/K) sum_k Y(t_{i+1}, X'_k) dW_k / h (arXiv 2611.10570, eq. 3.4 / Algorithm 1 as read by a fetch agent), exact future Y so only conditional-MC noise is measured; BSB. Per-state variance v_i(x) = sum_c Var_k[target_c] from K_pilot=200 branches. Noise ratio = (noise with optimal allocation K_i(x) ~ sqrt(v_i(x))) / (uniform allocation, same total branches); lower is better.
+
+| setting | target | p95/p5 spread of v over states | time-only allocation | time + state allocation |
+|---|---|---|---|---|
+| d=5, N=10 | raw | 5.6 | 1.000 | 0.933 |
+| d=5, N=10 | centered | 7.1 | 0.995 | 0.895 |
+| d=20, N=20 | raw | 2.5 | 1.000 | 0.982 |
+| d=20, N=20 | centered | 3.4 | 0.995 | 0.960 |
+
+- **Adaptive allocation is a weak lever**: at most ~10% less target noise (d=5), ~4% (d=20); allocation over time alone gains nothing. Needs integer K_i(x) >= 1, pilot samples and per-state bookkeeping, so the practical gain is smaller still. As stated ("allocate branches across time steps and states") the Workstream B hypothesis is not supported by this measurement.
+- **Centering is a strong lever**: using Y(t_{i+1}, X') - Y(t_{i+1}, x) instead of Y(t_{i+1}, X') (still unbiased since E[dW] = 0; uses only the already-known future function at the outer state) cuts mean target variance from 125 to 2.6 (d=5, ~48x) and 1.5e4 to 35 (d=20, ~420x). Reduces the C/(hK) conditional-MC term of MHDBR's error bound accordingly. This is a textbook control variate, not a new idea, and arXiv 2608.27369 (Deep-Control BSDE; "frozen linear-response baseline", antithetic pairing) appears to use something similar (abstract level only). Whether MHDBR itself centres is unknown (code not opened).
+- Caveats: exact future Y (no network error), BSB only (multiplicative noise; HJB not tested), one seed, J=1 only, no training run. Variance of the target is not the same as final accuracy: MHDBR's own paper notes conditional variance reduction need not improve SGD variance or generalisation.
+- Novelty audit (abstract-level, arXiv search only, NOTES 18 style): no hit proposing pilot-variance non-uniform allocation of branches; nearest: 2603.14721 (local multi-path MC averages in DBDP), 2608.27369 (finite branches with variance reduction), Becherer-Turkedjiev 1412.3140 (multilevel BSDE sample allocation), nested-simulation allocation papers outside BSDE.
