@@ -2,6 +2,8 @@
 Usage: python scripts/train_onestep.py configs/paper_regime_bsb100.yaml [key=value ...]
 Smoke test (CPU): ... d=10 N=5 hidden=16 depth=2 iters=20 eval_every=10 test_paths=32"""
 import json
+import platform
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -44,7 +46,16 @@ def loss_fn():
 
 log = Path(cfg.get("log", f"logs/onestep_{loss_kind}_s{seed}.jsonl"))
 log.parent.mkdir(parents=True, exist_ok=True)
-rows, t0 = [], time.time()
+def _git():
+    try:
+        return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+meta = {"meta": {"commit": _git(), "torch": torch.__version__, "device": dev, "platform": platform.platform(),
+                 "gpu": torch.cuda.get_device_name(0) if dev == "cuda" else None, "config": cfg}}
+rows, t0 = [meta], time.time()
 print(f"device={dev} loss={loss_kind} d={d} N={N} iters={cfg['iters']}", flush=True)
 for it in range(1, cfg["iters"] + 1):
     opt.zero_grad()
@@ -54,6 +65,7 @@ for it in range(1, cfg["iters"] + 1):
     sched.step()
     if it % cfg.get("eval_every", 1000) == 0 or it == cfg["iters"]:
         row = {"it": it, "loss": loss.item(), "rl2": rl2_bsb(prob, net, n=cfg.get("test_paths", 256), steps=N), "time": time.time() - t0}
+        row["peak_mem_mb"] = torch.cuda.max_memory_allocated() / 2**20 if dev == "cuda" else None
         rows.append(row)
         print(json.dumps(row), flush=True)
 log.write_text("\n".join(json.dumps(r) for r in rows) + "\n")

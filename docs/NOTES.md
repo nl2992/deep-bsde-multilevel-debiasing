@@ -232,3 +232,20 @@ Every experiment of sections 1-15 was re-run end to end (seeds fixed). Result: a
 **Bug found by the re-run:** the closed-form Milstein terms (added when optimising cost, NOTES 9) ignored a `z_fn` replaced on the model instance, so the exact-Z study silently used the MLP's own Jacobian (beta 2.08 instead of 4.28). Fixed in `DeepBSDENet.milstein_y_terms` (returns None when `z_fn` is overridden) with a regression test. The training runs and every other study were unaffected, since they use the network's own Z.
 
 The long run of section 16 was run once (2 seeds, ~30 min); it was not repeated.
+
+## 18. Gradient-correction variance rate, literature check, AI-policy check (round 25)
+
+**Gradient vs loss beta** (`scripts/rates_grad.py`: variance of grad_theta (L_l - L_{l-1}) over all network parameters, per path, levels 1-5, n=256, 150-200 reps, one seed; indicative):
+
+| problem | scheme | beta_loss | beta_grad | beta_grad - gamma |
+|---|---|---|---|---|
+| toy1d | euler | 1.13 | 1.13 | 0.13 |
+| toy1d | milstein | 2.17 | 1.99 | 0.99 |
+| bsb d=5 | euler | 0.98 | 1.03 | 0.03 |
+| bsb d=5 | milstein | 1.89 | 1.35 | 0.35 (below the 0.5 gate) |
+
+Euler: gradient and loss rates agree (~1, no go). Milstein: the gradient rate is lower than the loss rate on BSB (1.35 vs 1.89), so the loss-rate gate of NOTES 7-8 overstates what SGD gets there. An unbiased finite-variance gradient claim would need the gradient rate, and on BSB it does not clear the gate even with Milstein.
+
+**Literature check (see docs/LITERATURE.md).** MHDBR (arXiv 2611.10570) exists and matches the external summary (Han, Ji, Xv, 7 Nov 2026; theory assumes exact minimisation; quantitative result needs z-independent generator; RTX 4090, 10 runs). Heun repo and its run command verified. "Han & Ji 2023 multi-step + MLMC" could NOT be found on arXiv: unverified, do not cite.
+
+**IJCAI generative-AI policy (read directly from ijcai.org/generative_ai_policy, last updated 11 Nov 2026):** "AI tools must not be used to generate new content, such as text, ideas, arguments, analyses or references"; authors may use AI only to polish text they wrote; AI research outputs must be labelled; the page does not address AI for coding/experiments; sanctions are under the Authors' Code of Conduct (not read). The main-track CFP separately says AI "can be used in the research". Consequence for this project: the research ideas, analyses and write-ups in docs/ were AI-generated, so none of that text/analysis may be reused as the authors' own content in a submission. Authors would need to originate their own ideas and analysis (the code and measurements are reproducible artefacts; whether AI-assisted experiments need labelling is a question for the programme chairs).
