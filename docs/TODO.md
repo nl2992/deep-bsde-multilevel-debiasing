@@ -50,7 +50,8 @@ Rule (borrowed in spirit from ARIS acceptance-gate idea): a loop may drive work 
 ## Workstream B (user-approved, round 26)
 - [x] B1. MHDBR method extracted (K_i branches per outer state, error term C/(h K_i)); novelty search abstract-level (NOTES 19)
 - [x] B2. Allocation potential measured: <=10% noise gain (NOTES 19) -> adaptive allocation as stated is weak
-- [ ] B3. Read full text of arXiv 2608.27369 and 2603.14721: do they centre the target / allocate branches? (decides novelty of centering)
-- [ ] B4. If centering is not already in MHDBR/2603.14721: test centred vs raw target inside an actual regression (network error included) on BSB d=5-20, J=1; measure error vs branches K
-- [ ] B5. Otherwise close B as 'known technique' and report
+- [x] B3 (done, NOTES 20). Read full text of arXiv 2608.27369 and 2603.14721: do they centre the target / allocate branches? (decides novelty of centering)
+- [x] B4 (not run: centring is not new). If centering is not already in MHDBR/2603.14721: test centred vs raw target inside an actual regression (network error included) on BSB d=5-20, J=1; measure error vs branches K
+- [x] B5 (done: Workstream B closed, NOTES 20). Otherwise close B as 'known technique' and report
 - round 26: B1, B2 done.
+- round 27: B3-B5 done. Centring already used (Deep-Control BSDE; MHDBR repo with branch-mean centring -> (K-1)/K bias, verified on own implementation). Allocation gain <=10%. Workstream B closed. Loop stopped.
