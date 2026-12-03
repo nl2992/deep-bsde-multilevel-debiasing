@@ -289,3 +289,18 @@ Branch-mean centring shrinks the J=1 target by exactly (K-1)/K (an algebraic fac
 **Workstream B conclusion (B5):** both candidate levers are already covered by existing work or weak: adaptive allocation gains <=10% (NOTES 19) and has no prior art found, but is too small; centring (large gain, 50-400x target variance) is a known control variate used by Deep-Control BSDE and, in a biased form, by the MHDBR repo. No publishable novelty established; B4 (centred-vs-raw regression test) was not run since centring is not new. Workstream B closed.
 
 Policy reminder (NOTES 18): IJCAI forbids AI-generated ideas/analyses in submissions; everything in these notes is AI-generated and must not be the basis of an authors' contribution without their own work.
+
+## 21. Review of external status report "deep-research-report (7)" (2026-12-03)
+
+The report concludes: pause the BSDE debiasing line, write at most a negative-results note, and consider a pivot (POMDP off-policy evaluation with belief-state control variates). Checked against this repo:
+
+**Consistent with our measurements:** Euler beta~1 = gamma (NOTES 6-8); Milstein beta~2 at 22-27x cost (NOTES 9); gradient-correction beta 1.35 (NOTES 18); Un-EM vs EM RL2 ~0.0023 vs ~0.0083 at equal compute, 2 seeds, d=20 (NOTES 16); centring variance cuts 48x at d=5 and 420x at d=20, (K-1)/K shrinkage (NOTES 19-20).
+
+**Not supported by this repo, do not repeat:**
+- "Milstein gamma ~ 4 (Hessian cost ~ N^2)": we measured a constant-factor cost increase (~25x at d=100), not a changed exponent in the number of time steps.
+- "Correcting the bias (x K/(K-1)) only yields minute improvement in final PDE error in our tests": that test was NOT run (NOTES 20, B4 skipped). The shrinkage is verified on our own implementation only; the effect on MHDBR's reported errors is unmeasured, and the MHDBR repo was read by a fetch agent, not run.
+- "No unbiased gradient estimator with finite variance can be constructed": we showed the multilevel-over-dt construction fails; Un-EM and Heun are unbiased alternatives. The statement is too broad.
+- Citations (Shi & Cornish AISTATS'21, Gerstner et al. 2021) and the claim that no POMDP-OPE belief-state control-variate work exists are unverified here.
+- "Allocation gain 6-10%": ours is <=10% in the best case, negligible at higher d; fine.
+
+**Policy (NOTES 18):** the pivot suggestion is itself an AI-generated idea; under the IJCAI 2027 AI policy it cannot serve as the authors' contribution. Choosing a direction is the authors' decision. The repo stays as a reproducible negative-results record.

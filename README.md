@@ -7,7 +7,7 @@ Research code for the plan in `docs/research_report.md`. **Read `docs/RECOMMENDA
 ```bash
 uv venv .venv --python 3.12
 uv pip install --python .venv/bin/python -r requirements.txt -e .
-.venv/bin/python -m pytest -q          # ~25 s, 13 tests
+.venv/bin/python -m pytest -q          # ~25 s, 14 tests
 ```
 
 ## Layout
