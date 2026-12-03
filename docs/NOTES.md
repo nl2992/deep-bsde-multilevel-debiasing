@@ -207,3 +207,28 @@ Same setup as section 15 but 6.7x longer: EM 40000 its vs Un-EM (M1=M2=5) 22000 
 | Un-EM M=5 | 22000 | 0.00246 | 0.00222 |
 
 Un-EM is ~3.5x more accurate at equal compute. **This reverses section 15**, where EM won at 6000 vs 3300 iterations (0.0251 vs 0.0308): there training was optimisation-limited; by 40000 iterations EM has reached a bias floor (~0.008) that Un-EM, being unbiased (NOTES 10, 13), keeps going below. Direction and rough size match the paper (EM 3.5e-3 vs Un-EM 0.8e-3 at 100-D); absolute values differ (different d, N, net, training length). Only 2 seeds, one configuration, and the Un-EM logs show the short-run EM-wins result was a regime effect, not a property of the methods. This is the first result in this repo that reproduces the paper's accuracy ordering.
+
+## 17. Full re-run from scratch (scripts/reproduce_all.sh; outputs in results/repro/, git-ignored)
+
+Every experiment of sections 1-15 was re-run end to end (seeds fixed). Result: all reproduce; only one discrepancy, which was a bug.
+
+| item | original | re-run |
+|---|---|---|
+| tests | 13 pass | 13 pass (now 14 with the regression test below) |
+| beta toy1d euler / milstein_x / milstein | 0.96 / 1.33 / 2.02 | 0.96 / 1.33 / 2.02 |
+| beta bsb euler / milstein / euler exactz | 0.98 / 1.81 / 2.02 | 0.98 / 1.81 / 2.02 |
+| beta hjb euler / milstein / milstein_x | 1.01 / 1.06 / 1.01 | 1.01 / 1.06 / 1.01 |
+| beta hjb gradz euler / milstein | 1.04 / 2.00 | 1.04 / 2.00 |
+| beta bsb **milstein exactz** | 4.28 | **2.08 (bug)** -> 4.28 after fix |
+| beta along training (bsb, toy) | 0.97..1.01 / 1.69..2.18 | identical |
+| Milstein/Euler time, d=100, n=64 / 256 / 1024 | 12 / 25 / 26x | 10.3 / 22.6 / 27.2x (timing noise) |
+| loss at exact: EM / Un-EM / Heun / FS-PINN | 0.120 / -5e-6 / 1.9e-4 / 2e-14 | same |
+| cost vs EM: Un-EM / Heun / FS-PINN | 2.0 / 34 / 15.9x | 2.1 / 35.2 / 16.6x |
+| grad variance, shot allocation, batch-vs-shots | NOTES 13-14 | identical biases and stds; times within ~10% |
+| HJB d=100 reference | 4.5901 | 4.5901 |
+| 3-seed repro RL2: EM / multishot / Un-EM | 0.0334 / 0.0335 / 0.0335 | same |
+| equal-compute RL2: EM / Un-EM5 / Un-EM20 | 0.0251 / 0.0308 / 0.0323 | same |
+
+**Bug found by the re-run:** the closed-form Milstein terms (added when optimising cost, NOTES 9) ignored a `z_fn` replaced on the model instance, so the exact-Z study silently used the MLP's own Jacobian (beta 2.08 instead of 4.28). Fixed in `DeepBSDENet.milstein_y_terms` (returns None when `z_fn` is overridden) with a regression test. The training runs and every other study were unaffected, since they use the network's own Z.
+
+The long run of section 16 was run once (2 seeds, ~30 min); it was not repeated.

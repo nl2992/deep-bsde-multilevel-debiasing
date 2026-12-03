@@ -26,7 +26,7 @@ class DeepBSDENet(nn.Module):
     def milstein_y_terms(self, t, x, sig, dw):
         """Exact closed-form pieces of the Milstein Y correction for the depth-2 tanh MLP (no Jacobian):
         returns (dw . J (sig*dw), sum_i sig_i J_ii) with J = dZ/dx, in a few matmuls."""
-        if len(self.z) != 5:
+        if len(self.z) != 5 or "z_fn" in self.__dict__:  # architecture mismatch, or z_fn replaced on the instance
             return None
         l1, l2, l3 = self.z[0], self.z[2], self.z[4]
         w1 = l1.weight[:, 1:]

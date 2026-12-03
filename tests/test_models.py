@@ -19,3 +19,9 @@ def test_milstein_terms_match_jacobian():
     J = _z_jacobian(m, 0.3, x)
     assert torch.allclose(a, torch.einsum("nji,ni,ni,nj->n", J, sig, dw, dw), atol=1e-5)
     assert torch.allclose(tr, torch.einsum("nii,ni->n", J, sig), atol=1e-5)
+
+
+def test_closed_form_milstein_terms_disabled_when_z_fn_is_replaced():
+    m = DeepBSDENet(3, 8, 2)
+    m.z_fn = lambda t, x: x**2  # e.g. an exact-solution Z used in rate studies
+    assert m.milstein_y_terms(0.1, torch.randn(2, 3), torch.ones(2, 3), torch.randn(2, 3)) is None
