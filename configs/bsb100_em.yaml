@@ -1,0 +1,10 @@
+problem: bsb
+d: 100
+method: em
+base_steps: 32
+max_level: 5     # EM on 32*2^5 = 1024 steps
+batch: 64
+iters: 2000
+lr: 0.005
+y0_init: 25.0
+seed: 0

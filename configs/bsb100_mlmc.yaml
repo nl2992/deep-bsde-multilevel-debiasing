@@ -1,0 +1,12 @@
+problem: bsb
+d: 100
+method: mlmc
+mode: sum
+base_steps: 32
+max_level: 5
+r: 1.0
+batch: 64
+iters: 2000
+lr: 0.005
+y0_init: 25.0
+seed: 0
