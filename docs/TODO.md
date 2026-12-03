@@ -44,3 +44,4 @@ Rule (borrowed in spirit from ARIS acceptance-gate idea): a loop may drive work 
 - round 21 (no-op): nothing changed; still waiting on GPU or a direction decision.
 - round 22 (no-op): nothing changed; still waiting on GPU or a direction decision.
 - round 23 (no-op): nothing changed; still waiting on GPU or a direction decision.
+- round 24: long equal-compute run (NOTES 16): Un-EM 0.0023 vs EM 0.0083 RL2 (2 seeds) -> reproduces paper ordering at d=20; section 15's EM-wins was a short-training regime effect. Full reproduction (scripts/reproduce_all.sh) running in background -> results/repro/. Repos pushed (private + public).

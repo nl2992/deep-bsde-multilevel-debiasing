@@ -13,7 +13,7 @@ The central premise is that halving the time step (multilevel levels) lets a Rhe
 3. **Milstein fixes the rate but not the cost.** beta ~ 2 (toy, BSB, HJB with gradient-field Z), kept along training (NOTES 7, 8); but the correction needs a Hessian-type Jacobian term, ~25x Euler cost at d=100, not removable by a closed form or a Hutchinson trace without changing the objective (NOTES 9). It gives up the "second-order-free" claim, the same kind of overhead Park & Tu pay for Heun.
 4. **One-step formulation (the one SOTA uses): the bias does not depend on dt.** At the exact solution the EM loss is ~0.12 for N = 5 to 80 while Un-EM is ~0 (NOTES 10). Park & Tu state the same (NOTES 11). Therefore telescoping over time-step levels cannot debias it. This is the decisive finding.
 5. **Pre-emption.** Un-EM-BSDE (Seo et al., ICML 2026, arXiv 2605.14643) already removes the one-step bias at ~2x EM cost with no Hessians (NOTES 11, 12). Park & Tu (arXiv 2505.01078) cover the Stratonovich/Heun route. No paper found that applies multilevel/Rhee-Glynn to deep-BSDE losses (NOTES 11), but that search was arXiv-only and not exhaustive.
-6. **No obvious improvement over Un-EM found.** Per-step shot allocation: at most 5% variance gain, none measured (NOTES 14). Gradient variance x time improves up to M=20 vs the paper's M=5 (NOTES 14), but at equal compute on CPU the plain EM loss gives the best RL2 (NOTES 15: 0.025 vs 0.031 / 0.032), so variance or bias improvements did not turn into accuracy at this scale.
+6. **No obvious improvement over Un-EM found.** Per-step shot allocation: at most 5% variance gain, none measured (NOTES 14). Gradient variance x time improves up to M=20 vs the paper's M=5 (NOTES 14), and at equal compute the ordering depends on training length: EM wins when training is short (NOTES 15: 0.025 vs 0.031 / 0.032, 6000 vs 3300 its) but Un-EM wins ~3.5x once EM reaches its bias floor (NOTES 16: 0.0083 vs 0.0023, 40000 vs 22000 its, 2 seeds). So the paper's accuracy claim for Un-EM does reproduce at d=20 given enough training; it also means Un-EM is the bar a new method must beat, not a weak baseline.
 
 ## Narrow niches that remain (none validated)
 
@@ -29,7 +29,7 @@ The central premise is that halving the time step (multilevel levels) lets a Rhe
 
 ## Risks
 
-- All training results are CPU-scale (d=20, 3x64 nets, <= 6000 iterations), where optimisation error masks bias; the paper's regime was not reproduced (NOTES 12, 15). Conclusions about accuracy at scale are untested.
+- Training results are CPU-scale (d=20, 3x64 nets, <= 40000 iterations). Short runs are optimisation-limited and mask the bias (NOTES 12, 15); the long run reproduces the paper's ordering at d=20 with 2 seeds (NOTES 16); 100-D and the paper's network size are untested. Conclusions about accuracy at scale are untested.
 - Literature coverage: fetched via agents; Semantic Scholar was rate-limited; some paper appendices (Park & Tu hyperparameters) unread (NOTES 11). Novelty "negative" results may miss a relevant paper.
 - Implementations of Un-EM, Heun and FS-PINN were written from paper descriptions, not from the authors' code; losses at the exact solution behave as the papers state (NOTES 12), but training behaviour is not validated against their numbers.
 - IJCAI policy: AI may polish authors' own text only; AI-assisted math/experiments/analysis must be labelled in the paper (NOTES 11). Any paper from this project must be drafted by the authors.

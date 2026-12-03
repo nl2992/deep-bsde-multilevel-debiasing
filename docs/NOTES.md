@@ -196,3 +196,14 @@ Compute matched by calibrated seconds/iteration (em 0.0188, unem M=5 0.0340, une
 | Un-EM M=20 | 1950 | 0.0323 +- 0.0005 |
 
 Plain EM is best at equal compute and the ordering is outside seed noise. This is the opposite of the paper's headline (Un-EM beats EM), and also differs from NOTES 12 (a tie at equal iterations): when compute rather than iterations is matched, the cheaper loss wins. Reading: at this scale RL2 (~0.03) is limited by optimisation (number of Adam steps), not by the one-step bias (NOTES 10: ~0.12 loss at the exact solution, NOTES 13: gradient bias 14x batch std), so cheaper iterations win. Lower gradient variance at M=20 (NOTES 14) did not turn into lower RL2. The paper's regime (4x512 net, 1e5 its, GPU, RL2 ~ 1e-3 to 1e-2) is where the bias floor is reached; we cannot reach it on this CPU. Untested explanation, not a finding.
+
+## 16. Long equal-compute run: the bias floor appears (scripts/long_run.sh, BSB d=20, N=8, 2 seeds)
+
+Same setup as section 15 but 6.7x longer: EM 40000 its vs Un-EM (M1=M2=5) 22000 its (compute matched by the calibrated s/it of section 15; the 4 runs shared the CPU).
+
+| method | iterations | RL2 seed 0 | RL2 seed 1 |
+|---|---|---|---|
+| EM | 40000 | 0.00814 | 0.00836 |
+| Un-EM M=5 | 22000 | 0.00246 | 0.00222 |
+
+Un-EM is ~3.5x more accurate at equal compute. **This reverses section 15**, where EM won at 6000 vs 3300 iterations (0.0251 vs 0.0308): there training was optimisation-limited; by 40000 iterations EM has reached a bias floor (~0.008) that Un-EM, being unbiased (NOTES 10, 13), keeps going below. Direction and rough size match the paper (EM 3.5e-3 vs Un-EM 0.8e-3 at 100-D); absolute values differ (different d, N, net, training length). Only 2 seeds, one configuration, and the Un-EM logs show the short-run EM-wins result was a regime effect, not a property of the methods. This is the first result in this repo that reproduces the paper's accuracy ordering.
