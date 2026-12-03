@@ -321,3 +321,23 @@ The report concludes: pause the BSDE debiasing line, write at most a negative-re
 | 20 | 64 | 0.37 | 0.039 / 0.34 | 0.038 / 0.35 |
 
 The correction removes the (K-1)/K shrinkage (bias falls to the noise floor) and its MSE matches function-of-x centring. At small K the uncorrected estimator has lower MSE (bias-variance trade); by K>=16 they are equal. This is a target-level test only: the end-to-end effect on a trained Z-network (the report's claim of "minute improvement") is still not measured. C2 (novelty audit of the POMDP-OPE pivot, citation verification) remains open in the loop.
+
+## 23. Citation verification, pivot novelty audit, BSDE gap scan, recommendation (round C2/C3, 2026-12-03)
+
+Source: one read-only fetch agent (arXiv listing/search pages, PMLR, icml.cc). arXiv keyword search matches titles/abstracts only, so "not found" is not proof of absence; Semantic Scholar rate-limited, OpenReview not searched; full texts not read.
+
+**Citations in report (7):**
+- Shi & Cornish, AISTATS 2021 (PMLR 130:3925-3933, "On Multilevel Monte Carlo Unbiased Gradient Estimation for Deep Latent Variable Models"): exists; MLMC debiasing of ELBO/IWAE gradients. Fine as a citation for MLMC gradient debiasing, but the report's paraphrase "only if beta>gamma" was not checked against the text.
+- Gerstner et al. 2021 = arXiv 2102.08734 "Multilevel Monte Carlo learning": exists but it is about training networks to replace MC estimates of SDE functionals with multilevel estimators. It is NOT about unbiasing gradients; the report's description is wrong.
+- "Reward-shaping control variates for OPE, ICML 2026": not found. Do not cite.
+- "Off-policy confidence sequence by Shi et al.": attribution appears wrong (Karampatziakis et al. 2102.09540; Waudby-Smith et al. 2210.10768; neither is POMDP).
+
+**Pivot (belief-state control variates for POMDP OPE):** no paper found in abstracts using a belief/posterior control variate for IS/DR estimators; nearest: Tennenholtz et al. 1909.03739, Nair & Jiang 2109.10502, Bennett & Kallus 2110.15332. This is absence in an abstract-level search, not evidence of novelty. Doing it properly needs theory plus experiments in a new field, from a standing start, in 5-6 weeks, and nothing in this repo supports it.
+
+**BSDE gap scan (2026):** nothing found on Un-EM follow-ups, adaptive inner shots M, or bias-floor-aware/scheduled training (search limited; not exhaustive). Closest: Park & Tu 2505.01078 (Heun, NeurIPS 2025), Takahashi et al. control-variate Deep BSDE (JCP 2022), Würschmidt 2508.14215, Gnoatto et al. 2501.09727.
+
+**ICML 2027:** blog (24 Nov) confirms two-stage review, contribution-type selection, mandatory AI disclosure, 20-submission cap. Nothing dated after Dec 1 yet; the Dec 15 submission-process update is still pending, recheck then.
+
+**Recommendation (main track).** Do not submit the multilevel-debiasing paper: it is a negative result and the debiasing problem is solved by Un-EM/Heun. The only direction the repo's own measurements point to is *efficiency of Un-EM*: NOTES 14 measured ~7.5x lower gradient-variance x wall-time at M=20 vs the paper's M=5 (CPU, exact-solution residual only), and NOTES 15-16 showed the EM-vs-Un-EM ordering depends on training length (bias floor). A paper would need a GPU-scale equal-compute study at 100-D showing that a changed M (or an M schedule) improves final RL2, plus a principled rule for choosing M. That is untested, the gap scan was shallow, and it is an engineering-flavoured contribution that may be judged incremental. Probability of a main-track-quality result by Jan 22 is low; a decision should be made after one GPU run of `configs/paper_regime_bsb100.yaml` with M in {5, 20}. If that shows no RL2 gain, stop and write the reproducibility/negative-results note (workshop/arXiv). Choosing the direction is the authors' call.
+
+**Draft AI Disclosure Statement (ICML 2027; edit to match what is actually used).** "An AI coding assistant (Claude, Anthropic) was used to write the experimental code, run the experiments, and perform literature searches (via fetch sub-agents); it also proposed the research questions investigated in the early stages of this work (randomized multilevel debiasing, adaptive branch allocation) and drafted the analysis notes. The authors reviewed the code and results, [state what you verified, e.g. re-ran key experiments, read the cited papers]. All citations were checked by the authors against the sources. AI was not used for [list]." Items the authors must verify before signing: every number in NOTES 6-22, unit tests (14), citations (LITERATURE.md), and the MHDBR repo claim (read by an agent, never run).
