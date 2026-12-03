@@ -1,0 +1,198 @@
+# Implementation notes and report discrepancies
+
+Source plan: `docs/research_report.md` (deep-research report, 2026-12-03). Read these before building on the report's text.
+
+## 1. The report's loss formula in Section B is biased
+
+Section B prints
+
+    L_hat = L_0 + sum_l  Delta_l / P(N>=l) * 1{N = l}
+
+Its expectation is `L_0 + sum_l Delta_l * P(N=l) / P(N>=l)`, which is not `sum_l Delta_l`. The correct Rhee-Glynn forms are:
+
+- **sum form:** `sum_{l=0}^{N} Delta_l / P(N>=l)` (this is what the report's gradient formula says, and what `mlmc_telescoping_sum` implements)
+- **single-term form:** `Delta_N / P(N=N)` (`mlmc_single_term`)
+
+`tests/test_estimators.py::test_exact_enumeration_unbiasedness_forms` checks this by exact enumeration over N (no sampling): both correct forms hit the target, the printed formula misses it.
+
+## 2. Capped levels debias to L_Lmax, not L_inf
+
+`LevelSampler(max_level, r)` has finite support, so the estimators are unbiased for `L_{Lmax}`. An `L_inf` claim needs an uncapped tail with finite variance and finite expected cost, i.e. `beta > gamma` (variance decay exponent vs cost exponent). The report notes plain coupled EM is borderline (`beta ~ gamma ~ 1`). `scripts/rates.py` measures this; treat its output as the project's first go/no-go gate.
+
+## 3. Not implemented on purpose
+
+(Superseded: `baselines.py` was removed; Un-EM, Heun and FS-PINN are implemented in `onestep.py`, see section 12.) It originally held stubs for Un-EM-BSDE, Heun-BSDE and FS-PINN. The report describes Un-EM in one sentence ("product of two independent EM residuals"), and read literally that has expectation `(E r)^2`, so the construction has to come from the paper itself.
+
+## 4. Not verified yet
+
+- HJB reference value for d=100 against the Han-Jentzen-E paper (the code computes `-ln E exp(-g(x0 + sqrt2 W_T))` by Monte Carlo; compare to the published number).
+- Page limit: the report says "9+2" in the checklist and "7(+2)" in Section G. Check the official IJCAI 2027 call for papers.
+- Deadlines quoted in the report (abstract Jan 4, paper Jan 11) are the report's claim, also unverified here.
+
+## 5. Deviations from the report's layout
+
+- `src/bsde_ml/` package (install with `pip install -e .`), run as `python -m bsde_ml.train --config ...`.
+- `ruff` instead of black + flake8.
+- No `CITATION.cff` and an anonymous LICENSE holder, for double-blind submission. No drafted paper text in `paper/` (IJCAI AI-writing policy per the report).
+- No W&B hook yet; runs write JSONL to `logs/`.
+
+## 6. First go/no-go result (scripts/rates.py, random-weight net, 20k paths, base 2 steps, levels 1-6)
+
+| problem | beta | gamma | beta - gamma |
+|---|---|---|---|
+| toy1d | 0.96 | 1 | -0.04 |
+| bsb (d=5) | 0.98 | 1 | -0.02 |
+| hjb (d=5) | 1.01 | 1 | 0.01 |
+
+Plain coupled EM is borderline (beta ~ gamma ~ 1), so the report's gate (beta - gamma > 0.5) fails. An uncapped unbiased-for-L_inf estimator is not viable with plain EM. The report's fallback branch applies (higher-order steps to raise beta, or capped/biased MLMC). Single seed, untrained weights, low d: indicative only.
+
+## 7. Higher-order fallback: does Milstein raise beta? (scripts/rates.py, same setup as section 6, d=5)
+
+Schemes: `euler`; `milstein_x` (Milstein for X only); `milstein` (Milstein for X and Y; the Y correction `0.5 * sum_ij sigma_i dZ_j/dx_i (dW_i dW_j - delta_ij dt)` uses the Jacobian of Z).
+
+| problem / Z | euler | milstein_x | milstein |
+|---|---|---|---|
+| toy1d, random net | 0.96 | 1.33 | **2.02** |
+| bsb, random net | 0.98 | - | **1.81** |
+| bsb, exact Z | 2.02 | - | 4.28 |
+| hjb, random net | 1.01 | 1.01 | 1.06 (fails) |
+| hjb, Z = grad of scalar net | 1.04 | - | **2.00** |
+
+Reading:
+- Y needs the higher-order step too: Milstein for X alone only reaches 1.33 on the toy.
+- The Y correction is exact only for commutative noise. HJB with an arbitrary Z net fails because dZ/dx is not symmetric (missing Levy areas). With Z a gradient field, which is what Z = sigma^T grad u is for the true solution, it works.
+- **Cost caveat (the main one):** the correction needs dZ/dx, which is a Hessian of u. This is the same second-order term Park & Tu pay for and that the plan wanted to avoid. Here it is a Jacobian per step (d forward-mode passes for the trace term as written), so gamma stays 1 but the constant grows with d. At d=100 this has not been measured and may erase the gain. The "second-order-free" claim in the report does not hold for this fallback.
+- Near the exact solution (bsb, exact Z) even Euler gives beta ~ 2, so beta depends on where training is. The rate relevant to the method is the one along the training trajectory, not at random init. Measure it on a partly trained net before deciding.
+- All numbers: one seed, 20k paths, levels 1-6, d=5; indicative only.
+
+## 8. Follow-up: beta along training, and cost at d=100 (scripts/trained_rates.py, scripts/timing.py)
+
+Beta measured at checkpoints of an Euler training run (generic MLP Z net, 10k paths, levels 1-6, one seed):
+
+| problem | iter | rel. err y0 | beta euler | beta milstein |
+|---|---|---|---|---|
+| bsb d=5 | 0 | 0.50 | 0.97 | 1.69 |
+| bsb d=5 | 150 | 0.13 | 1.00 | 1.81 |
+| bsb d=5 | 300 | 0.014 | 1.01 | 2.18 |
+| bsb d=5 | 600 | 0.001 | 0.94 | 2.17 |
+| toy1d | 0 / 150 / 300 / 600 | n/a | 0.92 / 1.44 / 0.87 / 0.90 | 1.97 / 2.07 / 2.08 / 2.21 |
+
+- Euler stays at beta ~ 1 (borderline) all the way to a converged network, so the plain-Euler gate failure is not an initialisation artefact. (The toy's 1.44 at iter 150 is a single noisy fit.)
+- Milstein keeps beta ~ 2 on trained nets, including a generic MLP Z on BSB, so the commutativity worry did not bite here at d=5.
+
+Cost of one forward+backward loss evaluation, BSB, n=64, 16 steps, 2x64 MLP, CPU:
+
+| d | milstein / euler time |
+|---|---|
+| 5 | 5.1x |
+| 25 | 7.9x |
+| 100 | 20.7x |
+
+Milstein buys beta ~ 2 (so an unbiased, finite-cost estimator becomes possible) but costs ~21x per evaluation at d=100 as currently written (full Jacobian via jacrev for the trace term). Park & Tu report Heun-BSDE ~43x EM, so this is the same order of overhead the plan wanted to avoid. Untested ways to cut it: Hutchinson/stochastic trace estimate, jvp-only formulation, applying the Y correction only at the finer levels.
+
+Open decision: whether to optimise the correction (target well under 5x at d=100) or drop the Milstein-Y route and treat the project as the report's biased/variance-reduction fallback.
+
+## 9. Cost-cutting attempt for the Milstein Y correction (result: not achieved)
+
+Replaced the per-step `jacrev` Jacobian with closed-form matmul terms for the depth-2 tanh MLP (`DeepBSDENet.milstein_y_terms`, tested against the Jacobian). Milstein/Euler time, BSB, 16 steps, CPU:
+
+| n \ d | 5 | 100 |
+|---|---|---|
+| 64 | 12x | 12x (was 21x with jacrev) |
+| 256 | 35x | 25x |
+| 1024 | 58x | 26x |
+
+The exact trace term sum_i sigma_i J_ii is O(n d h^2) for a generic MLP (h = hidden width), versus O(n(dh + h^2)) for Euler, so ~d*h/(d+h) overhead is inherent; the small-batch 12x was launch-overhead-bound. A Hutchinson trace would be cheap but changes the limiting objective (the extra term does not vanish as dt -> 0), so it is rejected. Conclusion: exact Milstein-Y costs ~25x at d=100 for this architecture. Remaining unexplored: a structured Z net whose trace is cheap, or smaller h.
+
+
+## 10. Baseline reproduction (reduced scale) and the dt-bias finding (round 1-2)
+
+Sources: Un-EM-BSDE = arXiv 2605.14643 (Seo, Lee, Lee; ICML 2026), loss re-implemented in `src/bsde_ml/onestep.py` from the paper's description. Paper setting: 100-D, N=100 steps, batch 64, M1=M2=5, 4x512 Mish, Adam 1e5 its, GPU. Reported RL2 (x1e-2, soft/hard BSB): EM 0.348/0.346, Un-EM 0.081/0.012, Heun 0.103/0.020. Relative training time vs EM: Un-EM 1.79x, Heun 42.9x, FS-PINN 32.1x.
+
+**Reduced-scale run** (BSB d=20, N=20, batch 64, 3x64 Mish, 1500 its, one seed, CPU): final RL2 = EM 0.0333, multi-shot EM 0.0330, Un-EM 0.0330. Ordering NOT reproduced: at this scale optimisation error dominates and hides the EM bias. Not a faithful reproduction; do not cite as one.
+
+**Direct bias test** (`scripts/bias_at_exact.py`, `tests/test_onestep.py`): loss evaluated at the exact BSB solution, where the true residual is 0.
+
+| N | 5 | 10 | 20 | 40 | 80 |
+|---|---|---|---|---|---|
+| EM one-step loss | 0.123 | 0.122 | 0.127 | 0.127 | 0.129 |
+| Un-EM loss | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+
+The EM one-step bias (~0.5 Tr[H^2]) is **independent of dt**, and Un-EM removes it. Consequence: halving the time step (the multilevel axis in the report) does not reduce this bias, so a Rhee-Glynn telescoping over dt cannot debias the one-step loss. The exact fix is already published (Un-EM). The report's premise ("EM bias O(sqrt dt), vanishing with refinement") applies only to the terminal-loss (Han-style) formulation, where we measured the level difference shrinking ~2^-l; no baseline in the Un-EM paper uses that formulation.
+
+Novelty audit so far: the Un-EM paper text never mentions multilevel or Rhee-Glynn (one paper, not an exhaustive search).
+
+## 11. Novelty audit, Park & Tu details, IJCAI facts (round 3; fetched via sub-agents, reading only)
+
+**Novelty (arXiv search, 9 queries readable; Semantic Scholar rate-limited).** No paper found that applies MLMC / Rhee-Glynn / randomized truncation to the deep-BSDE loss or gradient. Closest: Gerstner et al. 2021 "Multilevel Monte Carlo learning" (arXiv 2102.08734; MLMC to generate training data for SDE-functional nets, not randomized/unbiased, not BSDE loss); multilevel Picard papers (Hutzenthaler-Nguyen arXiv 2204.08511 etc.; not neural training). Negative for what was surfaced, not proof of absence. Un-EM text never mentions multilevel.
+
+**Park & Tu** = arXiv 2505.01078, code github.com/sungje-park/heunbsde. Their Lemma 4.1: EM one-step loss / tau^2 = R^2 + 0.5 tr[(H grad^2 u)^2] + O(tau^{1/2}); Thm 4.2 says this bias "cannot be resolved by simply reducing the step-size", which matches our measurement (NOTES 10). The report's "O(sqrt dt) bias" misreads the O(tau^{1/2}) remainder as the main bias. Heun-BSDE: Stratonovich form, drift h* = h - 0.5 tr(H grad^2 u), predictor-corrector step (their eqs 4.6-4.8); ~2x EM compute in the batched variant, 36x in the full one. 100-D RL2 (N=50, T=1, 3 seeds): HJB EM .363, Heun .049, FS-PINN .074; BSB EM .374, Heun .054, FS-PINN .050. Appendix G hyperparameters not read.
+
+**IJCAI 2027 (read from 2027.ijcai.org main-track CFP):** abstract Jan 4, 2027; full paper + author info Jan 11, 2027 (23:59 AoE). Limit: 9 pages = 7 body + 2 references (this reconciles the report's "9+2" vs "7(+2)": it is 7+2). Double-blind incl. code/supplement (50MB). AI may polish own text, not generate initial text; AI-assisted math/experiments/analysis must be labelled in the paper. One reciprocal reviewer per submission required. $100 fee waived for primary papers. AI4Science track CFP details were "to be published".
+
+## 12. 3-seed baselines, Heun-BSDE and FS-PINN (round 4)
+
+Reduced-scale training (BSB d=20, N=20, batch 64, 3x64 Mish, 1500 its, seeds 0-2): RL2 EM 0.0334 +- 0.0006 (73 s), Un-EM 0.0335 +- 0.0005 (143 s). Indistinguishable: optimisation error dominates at this scale, so this does not reproduce the paper's accuracy gap.
+
+Implemented from the paper descriptions (`src/bsde_ml/onestep.py`; tests in `tests/test_onestep.py`, 12 tests pass): Heun-BSDE (Stratonovich predictor-corrector, diagonal sigma, Hessian-diagonal via d backward passes) and FS-PINN (residual on forward-SDE points, per-sample u_t). Bug found and fixed along the way: u_t was a batch-summed scalar until t was made per-sample.
+
+`scripts/baseline_costs.py 20` (CPU, B=64, N=20): loss at the exact solution (pure bias) and cost per iteration:
+
+| loss | loss @ exact | time vs EM | paper's reported time vs EM |
+|---|---|---|---|
+| EM | 1.20e-1 | 1.0x | 1x |
+| Un-EM (M1=M2=5) | -5e-6 | 2.0x | 1.79x |
+| Heun | 1.9e-4 | 34x | 42.9x |
+| FS-PINN | 2e-14 | 15.9x | 32.07x |
+
+So the bias elimination and the qualitative cost ordering of the paper reproduce; the accuracy ordering does not at this scale. Un-EM gives unbiasedness at ~2x EM, which is the bar any new method must beat.
+
+## 13. Gradient bias and variance per cost (round 5; scripts/grad_variance.py, BSB d=20, N=20, B=64, 300 reps, CPU)
+
+Model u = (1+theta) u*, at theta=0 the true gradient is 0, so the mean of dL/dtheta is pure estimator bias.
+
+| method | bias | std (per batch) | time/it | var x time |
+|---|---|---|---|---|
+| EM | 2.5e-1 | 1.8e-2 | 7 ms | 2.3e-6 |
+| multishot M=2 / M=10 | 2.5e-1 / 2.6e-1 | 1.5e-2 / 1.0e-2 | 7 / 11 ms | 1.6e-6 / 1.1e-6 |
+| Un-EM M1=M2=1 | 6e-4 (noise level) | 8.4e-3 | 8 ms | 5.7e-7 |
+| Un-EM M1=M2=2 | -6e-5 | 4.1e-3 | 9 ms | 1.6e-7 |
+| Un-EM M1=M2=5 | -1e-4 | 1.6e-3 | 11 ms | 2.7e-8 |
+| Un-EM M1=M2=10 | 9e-6 | 7.7e-4 | 15 ms | 9.0e-9 |
+
+- EM and multi-shot EM: bias is ~14x their per-batch std, so no amount of extra data fixes the gradient. Multi-shot only cuts variance, not bias (same as the paper's claim).
+- Un-EM: bias consistent with 0 (|bias| <= std/sqrt(300)); std falls roughly as 1/M (variance ~ 1/M^2, as expected for a product of two M-shot averages), and variance x time keeps improving up to M=10 on CPU at this size. Even M1=M2=1 beats EM on variance.
+- (The K* column printed by the script is meaningless for Un-EM: its bias estimate is below the sampling noise.)
+- Implication for the project: the bias problem is already solved by Un-EM at ~2x cost with variance below EM; a new estimator has to beat Un-EM's variance-per-cost, not EM's bias. Candidate gaps (not yet tested): adaptive/optimal shot allocation across time steps or training stages, cost reduction of Un-EM at large M (shots share the base point), and the terminal-loss/Milstein route (NOTES 7-9).
+
+HJB d=100 reference: Monte Carlo with 4M samples gives u(0,0) = 4.5901 for two seeds, which matches the value I recall from Han-Jentzen-E (4.59). That recollection is from memory, not re-read from the paper.
+
+## 14. Shot allocation and batch-vs-shots (round 6)
+
+**Per-step shot allocation (negative).** `scripts/shot_allocation.py` (BSB d=20, N=20, 300 reps): per-step gradient-variance constants c_n (var ~ c_n/M^2) vary only 0.52-1.94 of the mean (monotone increasing in t), so the optimal M_n ~ c_n^(1/3) is 4..6 around the uniform 5. Theory: variance ratio optimal/uniform = 0.95 (best case 5%). Measured at equal budget (100 shots): uniform std 1.57e-3, optimal 1.59e-3; both unbiased (|bias| < 2 SE). No gain; `onestep_loss(..., ms=[...])` kept (tested).
+
+**Batch B vs shots M (`scripts/batch_vs_shots.py`, var x time, x1e-9, lower is better; BSB d=20 at the exact solution):**
+
+| M \ B | 16 | 64 | 256 |
+|---|---|---|---|
+| 1 | 1820 | 597 | 172 |
+| 2 | 397 | 142 | 48 |
+| 5 | 83 | 26.6 | 17.4 |
+| 10 | 24.5 | 7.9 | 7.2 |
+| 20 | 6.9 | 3.6 | 2.9 |
+
+Gradient variance x wall time keeps falling with M up to the largest value tried: the paper's setting (M=5, B=64) is ~7.5x less efficient than M=20, B=64 by this metric, because variance falls ~1/M^2 while time grows far slower than M on CPU at this size. Caveats: measured at the exact solution (residual noise only; away from it the signal dominates), CPU timings with small nets, and the paper's own ablation (M up to 50) shows little RL2 change for soft BSB, so lower gradient variance may not translate into better RL2. An equal-wall-time training comparison is needed, but at our CPU scale training RL2 is optimisation-limited (EM = Un-EM, NOTES 12), so it would likely show nothing; needs the GPU-scale setting.
+
+Status: no candidate yet beats Un-EM in a way that could carry a paper. Honest summary for the user: the research premise is largely pre-empted by Un-EM-BSDE and Park & Tu.
+
+## 15. Equal-compute training, BSB d=20, N=8 (round 7; scripts/equal_time.py, 3 seeds, cosine lr 1e-3, 3x64 Mish, batch 64)
+
+Compute matched by calibrated seconds/iteration (em 0.0188, unem M=5 0.0340, unem M=20 0.0578; CPU, single run each): EM 6000 its, Un-EM M=5 3300 its, Un-EM M=20 1950 its. (The 9 runs shared the machine, so the logged elapsed times (119 / 179 / 316 s) are inflated unevenly; the match is by iterations x calibrated s/it, not by those times.)
+
+| method | iterations | final RL2 (mean +- sd, 3 seeds) |
+|---|---|---|
+| EM | 6000 | **0.0251 +- 0.0010** |
+| Un-EM M=5 | 3300 | 0.0308 +- 0.0007 |
+| Un-EM M=20 | 1950 | 0.0323 +- 0.0005 |
+
+Plain EM is best at equal compute and the ordering is outside seed noise. This is the opposite of the paper's headline (Un-EM beats EM), and also differs from NOTES 12 (a tie at equal iterations): when compute rather than iterations is matched, the cheaper loss wins. Reading: at this scale RL2 (~0.03) is limited by optimisation (number of Adam steps), not by the one-step bias (NOTES 10: ~0.12 loss at the exact solution, NOTES 13: gradient bias 14x batch std), so cheaper iterations win. Lower gradient variance at M=20 (NOTES 14) did not turn into lower RL2. The paper's regime (4x512 net, 1e5 its, GPU, RL2 ~ 1e-3 to 1e-2) is where the bias floor is reached; we cannot reach it on this CPU. Untested explanation, not a finding.

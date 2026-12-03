@@ -1,0 +1,19 @@
+# Paper-regime setting (Seo et al., arXiv 2605.14643, as read by a fetch agent; verify against the paper before citing).
+# Needs a GPU: 4x512 Mish, N=100, batch 64, 1e5 Adam iterations, cosine lr 1e-3. Not run in this repo's CPU environment.
+problem: bsb
+d: 100
+x0: alternating      # xi = (1, 0.5, 1, 0.5, ...) as reported for BSB
+loss: unem           # em | multishot | unem | heun | fspinn
+M1: 5
+M2: 5
+N: 100
+batch: 64
+hidden: 512
+depth: 4
+lr: 0.001
+iters: 100000
+lam: null            # soft terminal weight; null -> 1/dt (our choice, the paper's value is not recorded here)
+eval_every: 1000
+test_paths: 256
+seed: 0
+log: logs/paper_regime_bsb100_unem_s0.jsonl

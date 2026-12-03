@@ -1,0 +1,10 @@
+problem: toy1d
+method: mlmc
+mode: sum        # sum | single
+base_steps: 2
+max_level: 3     # capped -> unbiased for L_{Lmax}, not L_inf
+r: 1.0
+batch: 256
+iters: 300
+lr: 0.01
+seed: 0
