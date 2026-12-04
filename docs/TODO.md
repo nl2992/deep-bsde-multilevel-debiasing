@@ -55,3 +55,5 @@ Rule (borrowed in spirit from ARIS acceptance-gate idea): a loop may drive work 
 - [x] B5 (done: Workstream B closed, NOTES 20). Otherwise close B as 'known technique' and report
 - round 26: B1, B2 done.
 - round 27: B3-B5 done. Centring already used (Deep-Control BSDE; MHDBR repo with branch-mean centring -> (K-1)/K bias, verified on own implementation). Allocation gain <=10%. Workstream B closed. Loop stopped.
+
+- round 28 (user: continue to completion): ICML target; C1 done; C2/C3 done (NOTES 22-23); scaled 100-D MPS run done (NOTES 24): EM = Un-EM5 = Un-EM20 = 0.0091 RL2. Guide decision tree reaches terminal node P (no effective win). Remaining only with a full GPU: paper-size run of configs/paper_regime_bsb100.yaml.
