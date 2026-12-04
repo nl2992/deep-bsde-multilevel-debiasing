@@ -28,9 +28,7 @@ def est(K, mode, reps):
     y = u(t + h, x[None, :, None, :] * torch.exp(-0.5 * p.alpha**2 * h + p.alpha * dw))  # (reps,S,K)
     if mode == "exact_centred":
         y = y - u(t + h, x)[None, :, None]
-    elif mode == "mean_centred":
-        y = y - y.mean(2, keepdim=True)
-    elif mode == "mean_corrected":  # same centring, rescaled by K/(K-1) (unbiased covariance)
+    elif mode == "mean_centred" or mode == "mean_corrected":
         y = y - y.mean(2, keepdim=True)
     out = (y[..., None] * dw).mean(2) / h  # (reps,S,d)
     return out * K / (K - 1) if mode == "mean_corrected" else out

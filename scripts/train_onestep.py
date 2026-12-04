@@ -19,6 +19,7 @@ for kv in sys.argv[2:]:
     k, v = kv.split("=", 1)
     cfg[k] = yaml.safe_load(v)
 import os
+
 dev = os.environ.get("BSDE_DEVICE") or ("cuda" if torch.cuda.is_available() else "cpu")
 seed, d, N, B = cfg.get("seed", 0), cfg["d"], cfg["N"], cfg["batch"]
 torch.manual_seed(seed)
