@@ -29,7 +29,8 @@ uv pip install --python .venv/bin/python -r requirements.txt -e .
 | `scripts/bias_at_exact.py`, `baseline_costs.py` | one-step loss bias at the exact solution, cost per loss | 10, 12 |
 | `scripts/repro_baselines.py`, `equal_time.py` | reduced-scale training comparisons | 12, 15 |
 | `scripts/grad_variance.py`, `shot_allocation.py`, `batch_vs_shots.py` | Un-EM gradient variance studies | 13, 14 |
-| `scripts/train_onestep.py` | config-driven runner for em / multishot / unem / heun / fspinn (auto GPU) | - |
+| `scripts/train_onestep.py` | config-driven runner for em / multishot / unem / heun / fspinn (auto GPU; `BSDE_DEVICE=mps` for Apple GPU) | 24 |
+| `scripts/b_allocation_potential.py`, `b_centering_bias.py` | Workstream B: branch allocation and target centring | 19-22 |
 
 ```bash
 .venv/bin/python scripts/rates.py toy1d 1 6 20000 milstein

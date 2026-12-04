@@ -341,3 +341,32 @@ Source: one read-only fetch agent (arXiv listing/search pages, PMLR, icml.cc). a
 **Recommendation (main track).** Do not submit the multilevel-debiasing paper: it is a negative result and the debiasing problem is solved by Un-EM/Heun. The only direction the repo's own measurements point to is *efficiency of Un-EM*: NOTES 14 measured ~7.5x lower gradient-variance x wall-time at M=20 vs the paper's M=5 (CPU, exact-solution residual only), and NOTES 15-16 showed the EM-vs-Un-EM ordering depends on training length (bias floor). A paper would need a GPU-scale equal-compute study at 100-D showing that a changed M (or an M schedule) improves final RL2, plus a principled rule for choosing M. That is untested, the gap scan was shallow, and it is an engineering-flavoured contribution that may be judged incremental. Probability of a main-track-quality result by Jan 22 is low; a decision should be made after one GPU run of `configs/paper_regime_bsb100.yaml` with M in {5, 20}. If that shows no RL2 gain, stop and write the reproducibility/negative-results note (workshop/arXiv). Choosing the direction is the authors' call.
 
 **Draft AI Disclosure Statement (ICML 2027; edit to match what is actually used).** "An AI coding assistant (Claude, Anthropic) was used to write the experimental code, run the experiments, and perform literature searches (via fetch sub-agents); it also proposed the research questions investigated in the early stages of this work (randomized multilevel debiasing, adaptive branch allocation) and drafted the analysis notes. The authors reviewed the code and results, [state what you verified, e.g. re-ran key experiments, read the cited papers]. All citations were checked by the authors against the sources. AI was not used for [list]." Items the authors must verify before signing: every number in NOTES 6-22, unit tests (14), citations (LITERATURE.md), and the MHDBR repo claim (read by an agent, never run).
+
+## 24. Scaled 100-D run on the Apple GPU (MPS): the guide's "full-scale run" gate (2026-12-03)
+
+Setting (all three jobs ran concurrently on one Apple-silicon GPU, so times are shared-device and only roughly comparable): BSB d=100, N=50, batch 64, 3x128 Mish, 20000 Adam its, cosine lr 1e-3, soft terminal weight lam=1/dt (our choice), x0 alternating 1/0.5, 256 test paths, seed 0 only. Paper regime (4x512, N=100, 1e5 its) measured at ~0.7-0.85 s/it on MPS (~22 h per run), so it was not run. `scripts/train_onestep.py` now accepts `BSDE_DEVICE=mps` (correctness of the losses on MPS is supported only by the runs below matching the CPU RL2 scale at it 10/20; not independently tested).
+
+| it | EM | Un-EM M=5 | Un-EM M=20 |
+|---|---|---|---|
+| 1000 | 0.0315 | 0.0446 | 0.0316 |
+| 5000 | 0.0187 | 0.0150 | 0.0182 |
+| 10000 | 0.0107 | 0.0112 | 0.0103 |
+| 15000 | 0.0098 | 0.0088 | 0.0117 |
+| 20000 | 0.00911 | 0.00913 | 0.00914 |
+| wall time (s) | 3945 | 4094 | 4302 |
+
+**Result: no separation.** All three end at RL2 ~0.0091; wall times are within 9% of each other, so equal-iterations is nearly equal-compute here (the GPU hides the extra shots). Un-EM does not beat EM at this scale, and M=20 gives no gain over M=5, so the NOTES 14 variance-times-time advantage of M=20 did not translate into lower RL2 (consistent with the paper's own M ablation as noted in NOTES 14). One seed, so differences below ~0.001 are not resolvable. The curves fluctuate (e.g. Un-EM M=20 rose from 0.0103 to 0.0117 between its 10000 and 15000), which is evaluation/optimisation noise.
+
+Caveat on interpretation: the shared plateau ~0.009 also appeared for EM at d=20 (NOTES 16), where Un-EM went below it; here none escaped it in 20000 its. We did not test whether the plateau is optimisation, network capacity (3x128), or N=50 discretisation; any such explanation is untested. This does NOT reproduce the paper's 100-D gap (EM 3.5e-3 vs Un-EM 0.8e-3), and does not contradict it either, since our network, N and training length are far smaller.
+
+## Guide decision-tree status (docs/research_report.md section F)
+
+| node | status |
+|---|---|
+| Novelty gap? | No for the one-step loss (NOTES 11, 21, 23): Un-EM and Heun already remove the bias |
+| Baseline reproduction (gate: within 1.5x of reported) | d=20: ordering reproduced after long training (NOTES 16). 100-D: scaled run only, ordering NOT reproduced (NOTES 24); paper-size run not done (needs ~22 h/run) |
+| Estimator unbiased? | Yes for capped levels (tests); dt-levels cannot remove the one-step bias (NOTES 10) |
+| Feasible beta>gamma? | Euler no (beta~1=gamma); Milstein beta~2 but ~25x cost, gradient beta 1.35 (NOTES 6-9, 18) |
+| Fallback: biased MLMC / control variates | Milstein route measured; control-variate centring known (NOTES 20); allocation <=10% (NOTES 19) |
+| Improvement on toy PDE / error-time benefit at 100-D | Not observed (NOTES 15, 24) |
+| Terminal node | Stop: "No effective win" (P). Only a negative-results/reproducibility note remains |
